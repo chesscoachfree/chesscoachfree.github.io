@@ -1,4 +1,4 @@
-const CACHE='chess-coach-v2';
+const CACHE='chess-coach-v3';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png',
  'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js',
  'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.wasm.js',
