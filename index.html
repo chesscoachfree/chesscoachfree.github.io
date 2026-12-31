@@ -77,6 +77,8 @@ textarea{width:100%;height:96px;background:var(--panel2);color:var(--text);borde
 #support,#guides{color:var(--text);background:var(--panel2);border-radius:8px;padding:8px 13px;text-decoration:none}#support:hover,#guides:hover{filter:brightness(1.2)}
 .foot a{color:inherit}.foot.links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px}
 @media(max-width:480px){header{gap:8px}#support,#guides{padding:6px 10px;font-size:14px}nav button{padding:7px 8px;font-size:13px}}
+.about{max-width:760px;margin:56px auto 0;font-size:14px;line-height:1.6;color:var(--mute)}
+.about h2{font-size:18px;color:var(--text)}.about p{margin-top:8px}.about a{color:var(--accent)}
 /* ads sit well below the board and buttons, so a move can never turn into an ad click */
 .ad{display:none}.ad:has(ins){display:block;max-width:728px;margin:150px auto 0;min-height:90px}
 .ad:has(ins[data-ad-status="unfilled"]){display:none}
@@ -190,6 +192,12 @@ h4{font-size:14px;margin-bottom:2px}
   <div class="card" id="ephase"></div>
   <div class="card" id="ehabits"></div>
   <div class="card" id="elogwrap"><table id="elog"></table></div>
+</section>
+<section class="about">
+<h2>Get better at chess, one move at a time</h2>
+<p>Chess Coach is a free trainer that runs in your browser. Play against the computer and every move is graded, from best move to blunder, with the reason and a stronger choice. The bar beside the board shows who is winning as the game goes on.</p>
+<p>Paste a game from chess.com into <b>Review a game</b> to see where it turned. Your mistakes come back as puzzles under <b>My mistakes</b>, the <b>Elo tracker</b> follows your progress, and <b>Learn</b> covers openings, tactics, endgames and the basic principles.</p>
+<p>New to the game? Start with <a href="stop-hanging-pieces.html">how to stop hanging pieces</a> and the <a href="opening-principles.html">five opening principles</a>.</p>
 </section>
 <div class="foot">For practice and for reviewing finished games. Using an engine during a live chess.com game gets accounts banned. Elo numbers are rough estimates.<br>Engine: <a href="https://github.com/nmrugg/stockfish.js" style="color:inherit">Stockfish.js</a> (GPL-3.0). Rules: <a href="https://github.com/jhlywa/chess.js" style="color:inherit">chess.js</a>. Not affiliated with chess.com.</div>
 <div class="foot links"><a href="guides.html">All guides</a><a href="opening-traps.html">Opening traps</a><a href="checkmate-patterns.html">Checkmate patterns</a><a href="about.html">About and contact</a><a href="privacy.html">Privacy</a></div>
