@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Coach</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#14171c">
+<meta name="description" content="Play chess against the computer, see which moves are good or bad, review your games and track your rating.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A chess trainer where you play against a computer opponent of adjustable strength. Each move is rated from best to blunder, a live bar shows who is winning, and a rough Elo estimate is given. You can also paste a finished game to review it and replay your own mistakes as puzzles.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+:root{--bg:#14171c;--panel:#1d222a;--panel2:#262c36;--text:#e9ecf1;--mute:#98a2b3;--accent:#8ccf4d;--light:#e8dcc0;--dark:#7b9a5b;
+--brill:#2fd6c4;--best:#8ccf4d;--good:#a9c97a;--inacc:#f0c541;--mist:#f08c3a;--blun:#e5484d;--sq:min(calc((100vw - 66px)/8),calc((100vh - 170px)/8),74px)}
+@media(min-width:880px){:root{--sq:min(calc((100vw - 500px)/8),calc((100vh - 160px)/8),74px)}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,sans-serif;padding:16px}
+header{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:20px}h1 i{color:var(--accent);margin-right:8px}
+nav{display:flex;gap:4px;background:var(--panel);padding:4px;border-radius:10px}
+button,select{font:inherit;color:var(--text);background:var(--panel2);border:0;border-radius:8px;padding:8px 13px;cursor:pointer}
+button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:default;filter:none}
+nav button{background:none}nav button.on,button.primary{background:var(--accent);color:#14200a;font-weight:600}
+main{display:flex;gap:18px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.boardwrap{display:flex;gap:10px}
+#bar{width:24px;height:calc(var(--sq)*8);background:#3a3f47;border-radius:6px;overflow:hidden;position:relative;margin-top:26px}
+#barfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f4f2;transition:height .45s}
+#bar.flip #barfill{bottom:auto;top:0}
+#barnum{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:10px;font-weight:700;color:#222;z-index:1}
+.who{height:26px;font-size:13px;color:var(--mute);display:flex;justify-content:space-between;align-items:center}
+#board{display:grid;grid-template-columns:repeat(8,var(--sq));grid-template-rows:repeat(8,var(--sq));position:relative;user-select:none;touch-action:none;border-radius:4px;overflow:hidden}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;background:var(--light);cursor:pointer}
+.sq.d{background:var(--dark)}
+.sq.last::before,.sq.sel::before{content:"";position:absolute;inset:0;background:#f7e14a80}
+.sq.check::before{content:"";position:absolute;inset:0;background:radial-gradient(#e5484dee 20%,transparent 75%)}
+.pc{font-size:calc(var(--sq)*.66);z-index:1;line-height:1;pointer-events:none}
+.pc.w{color:#fff;-webkit-text-stroke:1.5px #222;filter:drop-shadow(0 2px 2px #0006)}
+.pc.b{color:#23252b;-webkit-text-stroke:1px #e9e9e9;filter:drop-shadow(0 2px 2px #0006)}
+.dot{position:absolute;width:30%;height:30%;border-radius:50%;background:#0004;z-index:2;pointer-events:none}
+.sq.cap .dot{width:90%;height:90%;background:none;border:5px solid #0004}
+.dot.q{width:44%;height:44%;background:var(--c);border:2px solid #111a;display:flex;align-items:center;justify-content:center;color:#111;font:700 calc(var(--sq)*.19)/1 "Segoe UI",sans-serif}
+.sq.cap .dot.q{width:40%;height:40%;background:var(--c);border:2px solid #111a;top:2px;right:2px}
+.badge{position:absolute;top:1px;right:1px;min-width:22px;height:22px;border-radius:11px;background:var(--c);color:#111;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;z-index:3;padding:0 4px;box-shadow:0 1px 4px #000a}
+.coord{position:absolute;font-size:10px;font-weight:700;opacity:.65;color:#222}
+.coord.f{right:3px;bottom:1px}.coord.r{left:3px;top:1px}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+#promo{position:absolute;inset:0;background:#000a;display:none;z-index:6;align-items:center;justify-content:center;gap:8px}
+#promo button{width:var(--sq);height:var(--sq);font-size:calc(var(--sq)*.55);background:#fff;color:#222}
+.side{width:min(390px,100%);display:flex;flex-direction:column;gap:10px}
+.card{background:var(--panel);border-radius:12px;padding:12px 14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--panel);border-radius:12px;padding:8px;text-align:center}
+.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:var(--mute)}
+#verdict{font-size:18px;font-weight:700}
+#coach h3{font-size:17px;color:var(--c,var(--text))}
+#coach p{color:var(--mute);margin-top:2px}
+#coach .row{margin-top:8px}
+#moves{max-height:190px;overflow:auto;display:grid;grid-template-columns:34px 1fr 1fr;gap:2px 6px;font-size:14px;align-content:start}
+#moves .n{color:var(--mute)}.card:has(#moves:empty){display:none}
+#moves .m{cursor:pointer;border-radius:4px;padding:0 5px}#moves .m.cur{background:var(--panel2)}
+#moves small{font-weight:800;margin-left:3px;color:var(--c)}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+textarea{width:100%;height:96px;background:var(--panel2);color:var(--text);border:0;border-radius:8px;padding:8px;font:12px Consolas,monospace;resize:vertical}
+#graph{width:100%;height:80px;background:#3a3f47;border-radius:6px;cursor:pointer;display:block}
+.tally{display:grid;grid-template-columns:1fr 50px 50px;gap:1px 8px;font-size:13px;margin-top:8px}
+.tally div:not(:nth-child(3n+1)){text-align:center}
+.foot{font-size:12px;color:var(--mute);text-align:center;margin-top:12px}
+.hide{display:none!important}
+#support,#guides{color:var(--text);background:var(--panel2);border-radius:8px;padding:8px 13px;text-decoration:none}#support:hover,#guides:hover{filter:brightness(1.2)}
+.foot a{color:inherit}.foot.links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px}
+@media(max-width:480px){header{gap:8px}#support,#guides{padding:6px 10px;font-size:14px}nav button{padding:7px 8px;font-size:13px}}
+/* ads sit well below the board and buttons, so a move can never turn into an ad click */
+.ad{display:none}.ad:has(ins){display:block;max-width:728px;margin:150px auto 0;min-height:90px}
+.ad::before{content:"Advertisements";display:block;font-size:11px;color:var(--mute);margin-bottom:4px}
+.meter{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;font-size:13px;margin-top:6px}
+.meter u{display:block;height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}.meter u i{display:block;height:100%;background:var(--accent)}
+.list{display:flex;flex-direction:column;gap:4px;margin-top:8px}.list button{text-align:left;font-size:14px}.list button small{color:var(--mute);display:block}
+.list button.on{outline:2px solid var(--accent)}
+h4{font-size:14px;margin-bottom:2px}
+#cdetail{font-size:13.5px}#cdetail h5{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:10px 0 3px}
+#cdetail ul{padding-left:18px}#cdetail li{margin:2px 0}
+#coach .line{font:13px Consolas,monospace;margin-top:6px;color:var(--text)}
+#tracker{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#echart{width:100%;height:auto;display:block}
+#elog{width:100%;border-collapse:collapse;font-size:13px}#elog td,#elog th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--panel2)}
+#elogwrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1><i class="fa-solid fa-chess-knight"></i>Chess Coach</h1>
+  <button id="install" class="hide">Install app</button>
+  <a id="guides" href="opening-traps.html">Guides</a>
+  <a id="support" href="https://ko-fi.com/chesscoachcom" target="_blank" rel="noopener">&#9749; Support this site</a>
+  <nav>
+    <button data-tab="play" class="on">Play</button>
+    <button data-tab="review">Review a game</button>
+    <button data-tab="learn">Learn</button>
+    <button data-tab="elo">Elo tracker</button>
+    <button data-tab="train">My mistakes <span id="mcount"></span></button>
+  </nav>
+</header>
+<main>
+  <div class="boardwrap">
+    <div id="bar"><div id="barfill"></div><div id="barnum">0.0</div></div>
+    <div>
+      <div class="who"><span id="topname"></span></div>
+      <div id="board"></div>
+      <div class="who"><span id="botname"></span><span id="engstat">Loading engine…</span></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="card"><div id="verdict">Even game</div><div id="vsub" style="color:var(--mute);font-size:13px">The bar shows who is ahead.</div></div>
+
+    <div class="stats play review">
+      <div class="stat"><b id="s-elo">–</b><span id="s-elolbl">Elo this game</span></div>
+      <div class="stat"><b id="s-acc">–</b><span>Accuracy</span></div>
+      <div class="stat"><b id="s-avg">–</b><span id="s-avglbl">Your average Elo</span></div>
+    </div>
+
+    <div class="card" id="coach"><h3 id="ctitle">Your move</h3><p id="ctext">Click a piece to see where it can go.</p>
+      <div class="row" id="cbtns"></div><div id="cdetail"></div></div>
+
+    <div class="card play">
+      <div class="row">
+        <select id="level" title="Opponent strength"></select>
+        <select id="color"><option value="w">I play White</option><option value="b">I play Black</option></select>
+        <button class="primary" id="newgame">New game</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="chk"><input type="checkbox" id="showq" checked>Show good and bad moves</label>
+        <button id="hint">Hint</button><button id="undo">Take back</button><button id="resign">Resign</button>
+      </div>
+      <label class="chk" style="margin-top:8px">Pause after my move
+        <select id="pause"><option value="all">Every move</option><option value="inacc">Inaccuracies and worse</option><option value="bad">Mistakes and blunders</option><option value="never">Never</option></select></label>
+      <div id="rated" style="font-size:13px;margin-top:6px"></div>
+      <div style="font-size:12px;color:var(--mute);margin-top:6px">
+        <b style="color:var(--best)">★ best</b> · <b style="color:#c4a27c">≡ book</b> · <b style="color:var(--good)">✓ good</b> · <b style="color:var(--inacc)">?! inaccurate</b> · <b style="color:var(--mist)">? mistake</b> · <b style="color:var(--blun)">?? blunder</b>
+      </div>
+    </div>
+
+    <div class="card review hide">
+      <textarea id="pgn" placeholder="On chess.com open a finished game, choose Share, copy the PGN, and paste it here."></textarea>
+      <div class="row" style="margin-top:8px">
+        <select id="rside"><option value="w">I was White</option><option value="b">I was Black</option></select>
+        <button class="primary" id="analyse">Analyse game</button>
+        <button id="prev" title="Left arrow key">◀</button><button id="next" title="Right arrow key">▶</button>
+        <button id="nextbad">Next mistake</button>
+        <select id="depth" title="How hard the engine thinks"><option value="600">Quick</option><option value="1400" selected>Thorough</option><option value="3500">Deep</option></select>
+      </div>
+      <svg id="graph" viewBox="0 0 100 100" preserveAspectRatio="none" style="margin-top:8px"></svg>
+      <div class="tally" id="tally"></div>
+      <div id="rsum"></div>
+    </div>
+
+    <div class="card learn hide">
+      <div class="row"><button data-sec="openings" class="primary">Openings</button><button data-sec="tactics">Tactics</button><button data-sec="endgames">Endgames</button><button data-sec="basics">Principles</button></div>
+      <div class="list" id="llist"></div>
+      <div id="lbody" style="font-size:14px;color:var(--mute);margin-top:8px"></div>
+    </div>
+
+    <div class="card train hide">
+      <div class="row"><button class="primary" id="tnext">Next puzzle</button><button id="tshow">Show answer</button><button id="tdel">Remove this one</button></div>
+      <p id="tinfo" style="color:var(--mute);font-size:13px;margin-top:8px"></p>
+    </div>
+
+    <div class="card play review"><div id="moves"></div></div>
+  </div>
+</main>
+<section id="tracker" class="hide">
+  <div class="stats">
+    <div class="stat"><b id="e-now">–</b><span>Your rating here</span></div>
+    <div class="stat"><b id="e-peak">–</b><span>Highest rating</span></div>
+    <div class="stat"><b id="e-rec">–</b><span>Wins · losses · draws</span></div>
+    <div class="stat"><b id="e-perf">–</b><span>Play strength, last 10</span></div>
+    <div class="stat"><b id="e-acc">–</b><span>Accuracy, last 10</span></div>
+    <div class="stat"><b id="e-cc">–</b><span>Latest chess.com rating</span></div>
+  </div>
+  <div class="card"><svg id="echart" viewBox="0 0 700 260"></svg></div>
+  <div class="card" style="font-size:13px;color:var(--mute)">Games are recorded automatically. Your rating here starts at 800 and changes only after games against the computer played without help: move markings off, no hints, no take-backs. Reviewing a chess.com game records the rating written in it.</div>
+  <div class="card" id="ephase"></div>
+  <div class="card" id="ehabits"></div>
+  <div class="card" id="elogwrap"><table id="elog"></table></div>
+</section>
+<div class="foot">For practice and for reviewing finished games. Using an engine during a live chess.com game gets accounts banned. Elo numbers are rough estimates.<br>Engine: <a href="https://github.com/nmrugg/stockfish.js" style="color:inherit">Stockfish.js</a> (GPL-3.0). Rules: <a href="https://github.com/jhlywa/chess.js" style="color:inherit">chess.js</a>. Not affiliated with chess.com.</div>
+<div class="foot links"><a href="opening-traps.html">Opening traps</a><a href="checkmate-patterns.html">Checkmate patterns</a><a href="about.html">About and contact</a><a href="privacy.html">Privacy</a></div>
+<aside class="ad" aria-label="Advertisements"></aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('cc_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('cc_'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- engine (Stockfish in a worker, one search at a time) ---------- */
+const Engine={w:null,cur:null,queue:[],ready:false,
+  start(){
+    try{
+      const src="importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');";
+      this.w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    }catch(e){return this.fail()}
+    this.w.onmessage=e=>this.line(String(e.data));
+    this.w.onerror=()=>this.fail();
+    this.w.postMessage('uci');
+    this.timer=setTimeout(()=>{if(!this.ready)this.fail()},30000);
+  },
+  fail(){$('engstat').textContent='Engine failed to load';say('The chess engine did not load','Check your internet connection, then reload the page.','var(--blun)')},
+  line(s){
+    if(s==='uciok'){this.ready=true;clearTimeout(this.timer);$('engstat').textContent='';this.pump();return}
+    const j=this.cur;if(!j)return;
+    if(s.startsWith('info ')&&s.includes(' pv ')){
+      if(/bound/.test(s))return;
+      const n=+(/ multipv (\d+)/.exec(s)||[0,1])[1],sc=/score (cp|mate) (-?\d+)/.exec(s);if(!sc)return;
+      const pv=s.split(' pv ')[1].trim().split(' ');
+      const v=+sc[2];const cp=Math.round(v*0.6); // Stockfish 10 centipawns run high; bring them to the usual scale
+      j.lines[n-1]={move:pv[0],pv,cp:sc[1]==='cp'?cp:(v>0?10000-v*10:-10000-v*10),mate:sc[1]==='mate'?v:null,depth:+(/ depth (\d+)/.exec(s)||[0,0])[1]};
+      if(n===1&&j.onInfo&&!j.dead)j.onInfo(j.lines[0]);
+    }else if(s.startsWith('bestmove')){
+      this.cur=null;
+      j.done(j.dead?null:{best:s.split(' ')[1],lines:j.lines.filter(Boolean)});
+      this.pump();
+    }
+  },
+  search(fen,o,onInfo){
+    let job;const p=new Promise(done=>{job={fen,o,onInfo,done,lines:[],dead:false}});
+    p.cancel=()=>{job.dead=true;const i=this.queue.indexOf(job);if(i>=0){this.queue.splice(i,1);job.done(null)}else if(this.cur===job)this.w.postMessage('stop')};
+    this.queue.push(job);this.pump();return p;
+  },
+  pump(){
+    if(!this.ready||this.cur||!this.queue.length)return;
+    const j=this.cur=this.queue.shift();
+    this.w.postMessage('setoption name MultiPV value '+(j.o.multipv||1));
+    this.w.postMessage('position fen '+j.fen);
+    this.w.postMessage('go '+(j.o.depth?'depth '+j.o.depth:'movetime '+(j.o.time||1000)));
+  },
+  clear(){this.queue.splice(0).forEach(j=>j.done(null));if(this.cur){this.cur.dead=true;this.w.postMessage('stop')}}
+};
+
+/* ---------- scoring ---------- */
+const winPct=cp=>100/(1+Math.exp(-0.00368208*Math.max(-1500,Math.min(1500,cp))));
+const KINDS={brill:['Brilliant','!!','var(--brill)'],book:['Book move','≡','#c4a27c'],best:['Best move','★','var(--best)'],exc:['Excellent','!','var(--best)'],good:['Good','✓','var(--good)'],
+  inacc:['Inaccuracy','?!','var(--inacc)'],mist:['Mistake','?','var(--mist)'],blun:['Blunder','??','var(--blun)']};
+function classify(loss,isBest){
+  if(isBest||loss<0.5)return'best';
+  if(loss<2)return'exc';if(loss<5)return'good';if(loss<10)return'inacc';if(loss<20)return'mist';return'blun';
+}
+const accOf=loss=>Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*loss)-3.1669));
+const capCp=c=>Math.max(-1000,Math.min(1000,c));
+function summary(all){
+  const list=all.filter(m=>m.cpl!=null);
+  if(!list.length)return null;
+  const acpl=list.reduce((a,m)=>a+m.cpl,0)/list.length;
+  const acc=list.reduce((a,m)=>a+m.acc,0)/list.length;
+  return{acc,acpl,elo:Math.round(Math.max(100,Math.min(2900,3100*Math.exp(-0.01*acpl)))/50)*50};
+}
+/* piece a move leaves hanging for gain: a real sacrifice */
+const VAL={p:1,n:3,b:3,r:5,q:9,k:0};
+function isSacrifice(fenBefore,mv,replyPv){
+  const g=new Chess(fenBefore);const m=g.move(mv);if(!m||m.piece==='p')return false;
+  const gained=m.captured?VAL[m.captured]:0;
+  const r=replyPv&&replyPv[0]&&g.move(uci(replyPv[0]));
+  return!!(r&&r.to===m.to&&r.captured&&VAL[m.piece]-gained>=2);
+}
+const uci=s=>({from:s.slice(0,2),to:s.slice(2,4),promotion:s[4]||'q'});
+const sanOf=(fen,u)=>{const m=new Chess(fen).move(uci(u));return m?m.san:u};
+const PN={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+
+/* common opening lines: moves inside them are never counted against anyone */
+const BOOK=new Set();
+['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O','e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5 c3','e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5',
+'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6','e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Bb4','e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4','e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6','e4 e5 Bc4 Nf6 d3 c6','e4 e5 Bc4 Nc6 d3 Nf6','e4 e5 Nc3 Nf6 f4 d5','e4 e5 f4 exf4 Nf3',
+'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6','e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5','e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6','e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7','e4 c5 c3 d5 exd5 Qxd5 d4',
+'e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7','e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3','e4 e6 d4 d5 Nd2 c5','e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5','e4 c6 d4 d5 e5 Bf5 Nf3 e6','e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6','e4 d6 d4 Nf6 Nc3 g6','e4 g6 d4 Bg7',
+'d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3','d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4','d4 d5 c4 dxc4 Nf3 Nf6 e3 e6','d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2','d4 d5 Nf3 Nf6 Bf4 e6 e3 c5','d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O','d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O','d4 Nf6 c4 e6 Nf3 b6 g3','d4 Nf6 Bf4 g6 e3 Bg7','d4 Nf6 Nf3 g6 g3 Bg7',
+'c4 e5 Nc3 Nf6 Nf3 Nc6','c4 Nf6 Nc3 e6','c4 c5 Nf3 Nc6','Nf3 d5 g3 Nf6 Bg2','Nf3 Nf6 c4 g6','g3 d5 Bg2 e5','b3 e5 Bb2 Nc6'].forEach(line=>{
+  const g=new Chess();for(const san of line.split(' ')){g.move(san);BOOK.add(g.fen().split(' ').slice(0,3).join(' '))}
+});
+const isBook=fen=>BOOK.has(fen.split(' ').slice(0,3).join(' '));
+
+/* rate one move given the analysis before and after it */
+function rate(fenBefore,mv,pre,post){
+  const after=new Chess(fenBefore);const m=after.move(mv);
+  const best=pre.lines[0];const bestU=best.move;
+  let cpAfter;
+  if(after.in_checkmate())cpAfter=10000;else if(after.in_draw()||after.in_stalemate())cpAfter=0;else cpAfter=-post.lines[0].cp;
+  const played=m.from+m.to+(m.promotion||'');
+  const isBest=played===bestU||after.in_checkmate();
+  const extra=analyseIdeas(fenBefore,mv,bestU,best,post&&post.lines[0]);
+  if(isBook(after.fen()))return{info:moveInfo('book',fenBefore,m,pre,cpAfter,{...extra,tags:[]}),...extra,tags:[],kind:'book',loss:0,acc:100,cpl:null,why:'A well-known opening move.',best:bestU,bestSan:sanOf(fenBefore,bestU),san:m.san,played,cpAfter};
+  const loss=isBest?0:Math.max(0,winPct(best.cp)-winPct(cpAfter));
+  let kind=classify(loss,isBest);
+  const reply=post&&post.lines[0]&&post.lines[0].pv;
+  if(loss<2&&winPct(cpAfter)>45&&winPct(best.cp)<95&&isSacrifice(fenBefore,mv,reply))kind='brill';
+  const bestSan=sanOf(fenBefore,bestU);
+  let why='';
+  if(kind==='brill')why='You gave up material and it works.';
+  else if(isBest)why=after.in_checkmate()?'Checkmate!':'Exactly what the engine would play.';
+  else if(loss<5)why=`Solid. ${bestSan} was a touch stronger.`;
+  else{
+    const r=reply&&reply[0]&&after.move(uci(reply[0]));
+    if(post.lines[0]&&post.lines[0].mate>0)why=`This allows a forced mate, starting with ${r?r.san:'the next move'}.`;
+    else if(best.mate>0)why=`You had a forced mate in ${best.mate}.`;
+    else if(r&&r.captured)why=`Now they can play ${r.san} and take your ${PN[r.captured]}.`;
+    else if(r)why=`Their best answer is ${r.san}, and your position gets worse.`;
+    why+=` Better was ${bestSan}.`;
+  }
+  if(loss>=5){why+=extra.bad;if(!extra.tags.length)extra.tags.push('positional')}else{why+=extra.good;extra.tags=[]}
+  const info=moveInfo(kind,fenBefore,m,pre,cpAfter,extra);
+  return{info,...extra,kind,loss,acc:accOf(loss),cpl:Math.max(0,capCp(best.cp)-capCp(cpAfter))*(isBest?0:1),why,best:bestU,bestSan,san:m.san,played,cpAfter};
+}
+
+/* ---------- board ---------- */
+const boardEl=$('board');
+let tab='play',view={fen:new Chess().fen(),flip:false,last:null,badge:null,arrows:[],quality:null},sel=null,canMove=()=>false,onMove=()=>{},drag=null;
+const sqName=(c,r)=>view.flip?'hgfedcba'[c]+(r+1):'abcdefgh'[c]+(8-r);
+function draw(){
+  const g=new Chess(view.fen);boardEl.innerHTML='';
+  const legal=sel?g.moves({square:sel,verbose:true}):[];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const s=sqName(c,r),p=g.get(s),d=document.createElement('div');
+    const file='abcdefgh'.indexOf(s[0]),rank=+s[1];
+    d.className='sq'+((file+rank)%2?' d':'');d.dataset.sq=s;
+    if(view.last&&view.last.includes(s))d.classList.add('last');
+    if(sel===s)d.classList.add('sel');
+    if(p&&p.type==='k'&&p.color===g.turn()&&g.in_check())d.classList.add('check');
+    let h=p?`<i class="pc ${p.color} fa-solid fa-chess-${PN[p.type]}"></i>`:'';
+    const ms=legal.filter(m=>m.to===s);
+    if(ms.length){
+      if(p)d.classList.add('cap');
+      let q=null;
+      if(view.quality){for(const m of ms){const k=view.quality[m.from+m.to+(m.promotion||'')];if(k&&(!q||Object.keys(KINDS).indexOf(k)<Object.keys(KINDS).indexOf(q)))q=k}}
+      h+=q?`<span class="dot q" style="--c:${KINDS[q][2]}">${KINDS[q][1]}</span>`:'<span class="dot"></span>';
+    }
+    if(view.badge&&view.badge.sq===s)h+=`<span class="badge" style="--c:${KINDS[view.badge.kind][2]}">${KINDS[view.badge.kind][1]}</span>`;
+    if(c===0)h+=`<span class="coord r">${rank}</span>`;
+    if(r===7)h+=`<span class="coord f">${s[0]}</span>`;
+    d.innerHTML=h;boardEl.appendChild(d);
+  }
+  const xy=s=>{let c='abcdefgh'.indexOf(s[0]),r=8-+s[1];if(view.flip){c=7-c;r=7-r}return[c*100+50,r*100+50]};
+  let svg='';
+  for(const a of view.arrows){
+    const[x1,y1]=xy(a.u.slice(0,2)),[x2,y2]=xy(a.u.slice(2,4)),an=Math.atan2(y2-y1,x2-x1);
+    const ex=x2-28*Math.cos(an),ey=y2-28*Math.sin(an),pt=(da,l)=>`${ex+l*Math.cos(an+da)},${ey+l*Math.sin(an+da)}`;
+    svg+=`<g opacity=".8" fill="${a.c}" stroke="${a.c}"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke-width="15" stroke-linecap="round"/><polygon points="${pt(0,30)} ${pt(2.2,30)} ${pt(-2.2,30)}" stroke="none"/></g>`;
+  }
+  boardEl.insertAdjacentHTML('beforeend',`<svg id="arrows" viewBox="0 0 800 800">${svg}</svg><div id="promo"></div>`);
+  $('bar').classList.toggle('flip',view.flip);
+}
+function tryMove(from,to){
+  const g=new Chess(view.fen);const ms=g.moves({square:from,verbose:true}).filter(m=>m.to===to);
+  if(!ms.length)return false;
+  sel=null;
+  if(ms[0].promotion){
+    draw();const box=$('promo');box.style.display='flex';
+    for(const p of['q','r','b','n']){const b=document.createElement('button');b.innerHTML=`<i class="fa-solid fa-chess-${PN[p]}"></i>`;b.title=PN[p];b.onclick=()=>onMove({from,to,promotion:p});box.appendChild(b)}
+  }else onMove({from,to});
+  return true;
+}
+boardEl.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#promo'))return;
+  if(view.preview){if(view.back){view.back();return}const q=$('showq').checked;playView();if(canMove()&&G.pre&&q){const tk=G.token,fen=view.fen;G.pre.then(p=>{if(p&&tk===G.token)colourMoves(fen,p,tk)})}return}
+  const d=e.target.closest('.sq');if(!d||!canMove())return;
+  const s=d.dataset.sq,g=new Chess(view.fen),p=g.get(s);
+  if(sel&&sel!==s&&tryMove(sel,s))return;
+  sel=p&&p.color===g.turn()?s:null;drag=sel;draw();
+});
+addEventListener('pointerup',e=>{
+  if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY),d=el&&el.closest('.sq');
+  const from=drag;drag=null;if(d&&d.dataset.sq!==from&&canMove())tryMove(from,d.dataset.sq);
+});
+
+/* ---------- shared display ---------- */
+function setBar(cpWhite,mate){
+  const pct=Math.max(3,Math.min(97,winPct(cpWhite)));
+  $('barfill').style.height=pct+'%';
+  $('barnum').textContent=mate!=null?(mate===0?'#':'M'+Math.abs(mate)):Math.abs(cpWhite/100).toFixed(1);
+  const me=tab==='review'?$('rside').value:(view.flip?'b':'w');
+  const mine=me==='w'?cpWhite:-cpWhite,a=Math.abs(mine);
+  const word=a<50?'Even game':a<150?(mine>0?'You are slightly better':'They are slightly better'):a<400?(mine>0?'You are winning':'You are losing'):(mine>0?'You are crushing it':'You are in big trouble');
+  $('verdict').textContent=word;
+  $('vsub').textContent=`Your winning chances: ${Math.round(winPct(mine))}%`+(mate?` · mate in ${Math.abs(mate)}`:'');
+}
+const barFrom=(fen,l)=>{const s=fen.split(' ')[1]==='w'?1:-1;setBar(l.cp*s,l.mate)};
+function say(title,text,color,btns,info){
+  $('cdetail').innerHTML=info?breakdownHtml(info):'';
+  $('ctitle').textContent=title;$('ctitle').style.setProperty('--c',color||'var(--text)');$('ctext').textContent=text;
+  $('cbtns').innerHTML='';
+  for(const[label,fn]of btns||[]){const b=document.createElement('button');b.textContent=label;b.onclick=fn;if(label.startsWith('Continue'))b.className='primary';$('cbtns').appendChild(b)}
+}
+function moveList(moves,cur,onClick){
+  const el=$('moves');el.innerHTML='';
+  moves.forEach((m,i)=>{
+    if(i%2===0)el.insertAdjacentHTML('beforeend',`<div class="n">${i/2+1}.</div>`);
+    const d=document.createElement('div');d.className='m'+(i===cur?' cur':'');
+    d.innerHTML=m.san+(m.kind?`<small style="--c:${KINDS[m.kind][2]}">${KINDS[m.kind][1]}</small>`:'');
+    if(onClick)d.onclick=()=>onClick(i);
+    el.appendChild(d);
+  });
+  if(cur===undefined||cur===null)el.scrollTop=el.scrollHeight;
+}
+function stats(list,label){
+  const s=summary(list);
+  const n=list.filter(m=>m.cpl!=null).length;
+  $('s-elo').textContent=s&&n>=5?s.elo:'–';
+  $('s-elolbl').textContent=s&&n<5?`Elo after ${5-n} more`:label||'Elo this game';
+  $('s-acc').textContent=s?Math.round(s.acc)+'%':'–';
+  const h=store.get('history',[]);
+  $('s-avg').textContent=h.length?Math.round(h.reduce((a,b)=>a+b,0)/h.length/10)*10:'–';
+  $('s-avglbl').textContent=h.length?`Average over ${h.length} game${h.length>1?'s':''}`:'Your average Elo';
+}
+function saveMistake(fen,r){
+  if(r.kind!=='mist'&&r.kind!=='blun')return;
+  const l=store.get('mistakes',[]).filter(m=>m.fen!==fen);
+  l.push({fen,best:r.best,bestSan:r.bestSan,played:r.san,cp:null});
+  store.set('mistakes',l.slice(-60));countMistakes();
+}
+const countMistakes=()=>{const n=store.get('mistakes',[]).length;$('mcount').textContent=n?`(${n})`:''};
+
+/* ---------- Elo tracker ---------- */
+const START=800,getLog=()=>store.get('log',[]);
+const lastRated=l=>[...l].reverse().find(e=>e.rating!=null);
+function recordGame(score){
+  const l=getLog(),s=summary(myStats()),n=myStats().length,opp=G.level==='Max'?2800:+G.level;
+  const e={t:Date.now(),kind:'play',opp,score,aided:G.aided,perf:n>=5?s.elo:null,acc:s?Math.round(s.acc):null,rating:null,...breakdown(G.moves.filter(m=>m.mine))};
+  let change=null;
+  if(!G.aided){
+    const r=lastRated(l)?.rating??START,k=l.filter(x=>x.rating!=null).length<20?40:20;
+    e.rating=Math.max(100,Math.round(r+k*(score-1/(1+10**((opp-r)/400)))));change=e.rating-r;
+  }
+  store.set('log',[...l,e].slice(-300));
+  if(e.perf)store.set('history',[...store.get('history',[]),e.perf].slice(-20));
+  return change==null?' Practice game, so your rating did not change.':` Your rating: ${e.rating} (${change>=0?'+':''}${change}).`;
+}
+function recordReview(){
+  const h=R.head||{};if(!h.White||h.White==='?')return;
+  const side=$('rside').value,mine=R.moves.filter(m=>m.color===side&&m.cpl!=null),s=summary(mine);
+  const key=(h.UTCDate||h.Date||'')+(h.UTCTime||'')+R.moves.map(m=>m.san).join('');
+  const t=Date.parse(`${(h.UTCDate||h.Date||'').replace(/\./g,'-')}T${h.UTCTime||'12:00:00'}Z`)||Date.now();
+  const score=h.Result==='1/2-1/2'?.5:h.Result==='1-0'?(side==='w'?1:0):h.Result==='0-1'?(side==='b'?1:0):null;
+  const e={t,kind:'review',key,score,opp:+(side==='w'?h.BlackElo:h.WhiteElo)||null,cc:+(side==='w'?h.WhiteElo:h.BlackElo)||null,perf:mine.length>=5?s.elo:null,acc:s?Math.round(s.acc):null,rating:null,opening:openingName(R.moves),...breakdown(mine)};
+  store.set('log',[...getLog().filter(x=>x.key!==key),e].slice(-300));
+}
+function renderTracker(){
+  const l=getLog(),rated=l.filter(e=>e.rating!=null),cc=l.filter(e=>e.cc).sort((a,b)=>a.t-b.t),played=l.filter(e=>e.kind==='play');
+  const avg=k=>{const a=l.filter(e=>e[k]!=null).slice(-10);return a.length?Math.round(a.reduce((x,e)=>x+e[k],0)/a.length):null};
+  $('e-now').textContent=rated.length?rated[rated.length-1].rating:START;
+  $('e-peak').textContent=rated.length?Math.max(...rated.map(e=>e.rating)):'–';
+  $('e-rec').textContent=[1,0,.5].map(v=>played.filter(e=>e.score===v).length).join(' · ');
+  const perf=avg('perf'),acc=avg('acc');
+  $('e-perf').textContent=perf??'–';$('e-acc').textContent=acc==null?'–':acc+'%';
+  $('e-cc').textContent=cc.length?cc[cc.length-1].cc:'–';
+  const series=[['Rating here','#8ccf4d',rated.map(e=>e.rating)],['Play strength','#3b9dff',l.filter(e=>e.perf!=null).map(e=>e.perf)],['chess.com','#f0c541',cc.map(e=>e.cc)]];
+  const all=series.flatMap(x=>x[2]);let h='';
+  if(!all.length)h='<text x="350" y="130" fill="#98a2b3" text-anchor="middle" font-size="15">Finish a game and your progress appears here.</text>';
+  else{
+    const lo=Math.floor((Math.min(...all)-50)/100)*100,hi=Math.ceil((Math.max(...all)+50)/100)*100,y=v=>220-(v-lo)/(hi-lo)*190;
+    for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;h+=`<line x1="46" x2="690" y1="${y(v)}" y2="${y(v)}" stroke="#343b47"/><text x="40" y="${y(v)+4}" fill="#98a2b3" font-size="11" text-anchor="end">${Math.round(v)}</text>`}
+    series.forEach(([name,c,v],i)=>{
+      const x=j=>v.length<2?368:52+j/(v.length-1)*632;
+      if(v.length)h+=`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${v.map((n,j)=>x(j)+','+y(n)).join(' ')}"/>`+v.map((n,j)=>`<circle cx="${x(j)}" cy="${y(n)}" r="3.5" fill="${c}"><title>${name}: ${n}</title></circle>`).join('');
+      h+=`<circle cx="${60+i*150}" cy="245" r="5" fill="${c}"/><text x="${70+i*150}" y="249" fill="#e9ecf1" font-size="12">${name}</text>`;
+    });
+  }
+  $('echart').innerHTML=h;
+  renderDepth(l);
+  const table=$('elog');table.innerHTML='';
+  const row=(cells,tag)=>{const tr=table.insertRow();for(const c of cells){const td=document.createElement(tag||'td');td.textContent=c;tr.appendChild(td)}};
+  row(['Date','Game','Result','Play strength','Accuracy','Rating'],'th');
+  for(const e of [...l].sort((a,b)=>b.t-a.t).slice(0,50))
+    row([new Date(e.t).toLocaleDateString(),e.kind==='play'?`Computer ${e.opp}${e.aided?' (practice)':''}`:`chess.com review${e.opp?' vs '+e.opp:''}`,
+      e.score===1?'Won':e.score===0?'Lost':e.score===.5?'Draw':'–',e.perf??'–',e.acc==null?'–':e.acc+'%',e.rating??e.cc??'–']);
+}
+function showRated(){
+  $('rated').textContent=G.over?'':G.aided||$('showq').checked?'Practice game: turn markings off before your first move to play for rating.':'Rated game: the result changes your rating.';
+  $('rated').style.color=G.aided||$('showq').checked?'var(--mute)':'var(--accent)';
+}
+
+/* ---------- play ---------- */
+const LEVELS=[[400,{d:1,n:20,t:260,r:.25}],[600,{d:2,n:14,t:180,r:.15}],[800,{d:3,n:10,t:130,r:.08}],[1000,{d:4,n:8,t:90,r:.04}],[1200,{d:5,n:6,t:60,r:.02}],[1400,{d:6,n:5,t:40,r:0}],[1600,{d:8,n:4,t:25,r:0}],[2000,{d:10,n:2,t:10,r:0}],['Max',{d:0,n:1,t:0,r:0}]];
+for(const[n]of LEVELS)$('level').add(new Option(n==='Max'?'Full strength':`Opponent ~${n}`,n));
+const G={moves:[],fens:[new Chess().fen()],me:'w',level:'800',over:false,busy:false,token:0,pre:null,q:null,logged:false,aided:false};
+const game=()=>{const g=new Chess();for(const m of G.moves)g.move(m.mv);return g};
+const myStats=()=>G.moves.filter(m=>m.mine&&m.cpl!=null);
+const save=()=>store.set('game',{moves:G.moves,me:G.me,level:G.level,logged:G.logged,aided:G.aided,resigned:G.resigned});
+
+function playView(){
+  const g=game(),last=G.moves[G.moves.length-1];
+  view={fen:g.fen(),flip:G.me==='b',last:last?[last.mv.from,last.mv.to]:null,badge:null,arrows:[],quality:null};
+  const mine=[...G.moves].reverse().find(m=>m.mine&&m.kind);
+  if(mine&&last&&(last===mine))view.badge={sq:mine.mv.to,kind:mine.kind};
+  const bot=G.level==='Max'?'Computer (full strength)':`Computer (~${G.level})`;
+  $('topname').textContent=bot;$('botname').textContent='You';
+  moveList(G.moves,undefined,i=>{const x=G.moves[i];if(x.info)say(`${x.san}: ${KINDS[x.kind][0]}`,x.why,KINDS[x.kind][2],[],x.info)});stats(myStats());showRated();draw();
+}
+canMove=()=>{
+  if(tab==='play')return!G.over&&!G.busy&&Engine.ready&&game().turn()===G.me;
+  if(tab==='train')return!!T.cur&&!T.busy&&Engine.ready;
+  if(tab==='learn')return!!L.cur&&!L.busy&&!L.done&&Engine.ready;
+  return false;
+};
+
+function startTurn(){
+  const g=game(),fen=g.fen(),tk=G.token;
+  G.pre=null;G.q=null;
+  if(G.resigned){G.over=true;showRated();return}
+  if(checkOver(g))return;
+  if(g.turn()!==G.me){botMove();return}
+  G.pre=Engine.search(fen,{multipv:3,time:1500},l=>{if(tk===G.token&&tab==='play')barFrom(fen,l)});
+  G.pre.then(res=>{
+    if(!res||tk!==G.token||G.busy||!$('showq').checked)return;
+    colourMoves(fen,res,tk);
+  });
+}
+function colourMoves(fen,pre,tk){
+  if(G.q)G.q.cancel();
+  G.q=Engine.search(fen,{multipv:new Chess(fen).moves().length,time:1500});
+  G.q.then(res=>{
+    if(!res||tk!==G.token||!res.lines.length)return;
+    const top=res.lines[0].cp,map={};
+    for(const l of res.lines)map[l.move]=classify(Math.max(0,winPct(top)-winPct(l.cp)),false);
+    map[pre.best]='best';
+    for(const u in map){const g=new Chess(fen);if(g.move(uci(u))&&isBook(g.fen()))map[u]='book'}
+    if(tab==='play'){view.quality=map;draw()}
+  });
+}
+async function userMove(mv){
+  const tk=G.token,before=game(),fen=before.fen();
+  const g=game(),m=g.move(mv);if(!m)return;
+  G.busy=true;if(G.q)G.q.cancel();
+  if($('showq').checked)G.aided=true;
+  const entry={mv:{from:m.from,to:m.to,promotion:m.promotion},san:m.san,mine:true,cp:null};
+  G.moves.push(entry);playView();say('Checking your move…','','var(--mute)');
+  const pre=await(G.pre||Engine.search(fen,{multipv:3,time:1500}));if(tk!==G.token||!pre)return;
+  let post={lines:[]};
+  if(!g.game_over()){
+    post=await Engine.search(g.fen(),{time:1200},l=>{if(tk===G.token&&tab==='play')barFrom(g.fen(),l)});
+    if(tk!==G.token||!post)return;
+  }
+  const r=rate(fen,entry.mv,pre,post);
+  Object.assign(entry,{kind:r.kind,cpl:r.cpl,acc:r.acc,tags:r.tags,phase:phaseOf(fen),info:r.info,why:r.why});
+  saveMistake(fen,r);save();
+  const k=KINDS[r.kind],btns=[];
+  if(r.best!==r.played&&r.loss>=2){
+    btns.push(['Show the better move',()=>{view={preview:true,fen,flip:G.me==='b',last:null,badge:null,quality:null,arrows:[{u:r.best,c:'#6fbf2e'},{u:r.played,c:'#e5484d'}]};sel=null;draw()}]);
+    btns.push(['Try again',takeBack]);
+  }
+  const restore=()=>say(`${r.san}: ${k[0]}`,r.why,k[2],btns,r.info);
+  if(r.replyLine.length>1)btns.push(['What happens next',()=>playLine(fen,r.replyLine,G.me==='b',restore)]);
+  if(r.bestLine.length>1&&r.best!==r.played)btns.push(['Best line',()=>playLine(fen,r.bestLine,G.me==='b',restore)]);
+  if(tab==='play'){say(`${r.san}: ${k[0]}`,r.why,k[2],btns,r.info);G.busy=false;playView()}
+  const limit={all:0,inacc:5,bad:10,never:Infinity}[$('pause').value];
+  if(!game().game_over()&&r.loss>=limit){
+    G.busy=true;btns.unshift(['Continue ▶',()=>{if(tk===G.token){G.busy=false;botMove()}}]);
+    if(tab==='play')say(`${r.san}: ${k[0]}`,r.why,k[2],btns,r.info);
+    return;
+  }
+  G.busy=false;
+  const note=[`${r.san}: ${k[0]}`,r.why,k[2],btns,r.info];
+  if(!checkOver(game()))botMove(note);
+}
+async function botMove(note){
+  const tk=G.token,g=game(),fen=g.fen(),L=LEVELS.find(x=>String(x[0])===G.level)[1];
+  G.busy=true;
+  const started=Date.now();
+  const res=await Engine.search(fen,L.d?{depth:L.d,multipv:L.n}:{time:1500});
+  if(tk!==G.token||!res)return;
+  let u=res.best;
+  if(L.r&&Math.random()<L.r){const a=g.moves({verbose:true}),m=a[Math.random()*a.length|0];u=m.from+m.to+(m.promotion||'')}
+  else if(L.t&&res.lines.length>1){
+    const top=res.lines[0].cp,w=res.lines.map(l=>Math.exp((l.cp-top)/L.t));let x=Math.random()*w.reduce((a,b)=>a+b,0);
+    for(let i=0;i<w.length;i++){x-=w[i];if(x<=0){u=res.lines[i].move;break}}
+  }
+  await new Promise(r=>setTimeout(r,Math.max(0,450-(Date.now()-started))));
+  if(tk!==G.token)return;
+  const m=g.move(uci(u));
+  G.moves.push({mv:{from:m.from,to:m.to,promotion:m.promotion},san:m.san,mine:false});save();
+  G.busy=false;sel=null;
+  if(tab==='play'){
+    playView();
+    if(note)say(note[0],note[1]+` They played ${m.san}.`,note[2],note[3],note[4]);
+    else say(`They played ${m.san}`,g.in_check()?'You are in check.':'Your move.');
+  }
+  startTurn();
+}
+function checkOver(g){
+  if(!g.game_over())return false;
+  G.over=true;
+  let title='Draw',text=g.in_stalemate()?'Stalemate.':'Neither side can win this.';
+  if(g.in_checkmate()){const won=g.turn()!==G.me;title=won?'You won by checkmate':'Checkmate, you lost';text='';setBar(g.turn()==='w'?-10000:10000,0)}else setBar(0);
+  const s=summary(myStats());
+  if(s&&myStats().length>=5)text+=` You played like about ${s.elo} Elo with ${Math.round(s.acc)}% accuracy.`;
+  if(!G.logged){G.logged=true;text+=recordGame(g.in_checkmate()?(g.turn()!==G.me?1:0):.5);save()}
+  showRated();
+  if(tab==='play'){say(title,text.trim(),null,[['Review this game',()=>{$('pgn').value=game().pgn();$('rside').value=G.me;setTab('review');analyseGame()}],['New game',newGame]]);stats(myStats())}
+  return true;
+}
+function reset(){G.token++;Engine.clear();G.busy=false;G.over=false;sel=null}
+function newGame(){
+  reset();G.moves=[];G.logged=false;G.aided=false;G.resigned=false;G.me=$('color').value;G.level=$('level').value;save();
+  setBar(0);playView();say('New game',G.me==='w'?'You move first. Click a piece.':'The computer moves first.');startTurn();
+}
+function takeBack(){
+  if(!G.moves.some(m=>m.mine)||G.resigned)return;
+  reset();G.aided=true;
+  while(G.moves.length&&!G.moves.pop().mine);
+  save();playView();say('Move taken back','Try something else.');startTurn();
+}
+$('newgame').onclick=newGame;
+$('pause').value=store.get('pause','all');$('pause').onchange=()=>store.set('pause',$('pause').value);
+addEventListener('keydown',e=>{
+  if(tab!=='play'||e.code!=='Space'||/TEXTAREA|SELECT|INPUT|BUTTON/.test(e.target.tagName))return;
+  const b=$('cbtns').querySelector('.primary');if(b){e.preventDefault();b.click()}
+});
+$('resign').onclick=()=>{
+  if(G.over||G.resigned||!G.moves.some(m=>m.mine))return;
+  reset();G.over=true;G.resigned=true;
+  const note=G.logged?'':recordGame(0);G.logged=true;save();playView();
+  say('You resigned',note.trim(),null,[['New game',newGame]]);
+};
+$('undo').onclick=takeBack;
+$('level').onchange=()=>{G.level=$('level').value;save();if(tab==='play')$('topname').textContent=G.level==='Max'?'Computer (full strength)':`Computer (~${G.level})`};
+$('showq').onchange=()=>{
+  store.set('showq',$('showq').checked);showRated();
+  if(!$('showq').checked){if(G.q)G.q.cancel();view.quality=null;draw()}
+  else if(canMove()&&G.pre){const tk=G.token,fen=view.fen;G.pre.then(p=>{if(p&&tk===G.token)colourMoves(fen,p,tk)})}
+};
+$('hint').onclick=async()=>{
+  if(!canMove()||!G.pre)return;const tk=G.token,pre=await G.pre;if(!pre||tk!==G.token||G.busy)return;
+  G.aided=true;save();showRated();
+  view.arrows=[{u:pre.best,c:'#3b9dff'}];sel=null;draw();
+  say(`Hint: ${sanOf(view.fen,pre.best)}`,'The blue arrow shows the strongest move.','#3b9dff');
+};
+
+/* ---------- review ---------- */
+const R={moves:[],fens:[],evals:[],i:-1,token:0,busy:false};
+function parsePgn(text){
+  const clean=text.replace(/\{[^}]*\}/g,' ').replace(/\$\d+/g,' ').replace(/\d+\.\.\./g,' ').replace(/\r/g,'');
+  const g=new Chess();
+  return g.load_pgn(clean,{sloppy:true})&&g.history().length?g:null;
+}
+async function analyseGame(){
+  const g=parsePgn($('pgn').value.trim());
+  if(!g){say('Could not read that game','Paste the full PGN, including the move list.','var(--blun)');return}
+  if(!Engine.ready){say('One moment','The engine is still loading.');return}
+  reset();const tk=++R.token;
+  const hist=g.history({verbose:true}),head=g.header();
+  const start=head.FEN?new Chess(head.FEN):new Chess();
+  R.fens=[start.fen()];R.moves=hist.map(m=>{start.move(m);R.fens.push(start.fen());return{san:m.san,mv:{from:m.from,to:m.to,promotion:m.promotion},color:m.color}});
+  R.evals=[];R.i=-1;R.head=head;R.busy=true;showReview();
+  const an=[];
+  for(let i=0;i<R.fens.length;i++){
+    const pos=new Chess(R.fens[i]);
+    if(pos.game_over()){an[i]={lines:[]};R.evals[i]={cp:pos.in_checkmate()?(pos.turn()==='w'?-10000:10000):0,mate:pos.in_checkmate()?0:null}}
+    else{
+      an[i]=await Engine.search(R.fens[i],{multipv:3,time:+$('depth').value});
+      if(!an[i]||tk!==R.token)return;
+      const s=pos.turn()==='w'?1:-1,l=an[i].lines[0];
+      R.evals[i]={cp:l.cp*s,mate:l.mate};
+    }
+    if(i){const m=R.moves[i-1],r=rate(R.fens[i-1],m.mv,an[i-1],an[i]);Object.assign(m,{kind:r.kind,why:r.why,cpl:r.cpl,acc:r.acc,best:r.best,played:r.played,loss:r.loss,tags:r.tags,phase:phaseOf(R.fens[i-1]),bestLine:r.bestLine,replyLine:r.replyLine,fen:R.fens[i-1],info:r.info});
+      if(m.color===$('rside').value)saveMistake(R.fens[i-1],r)}
+    if(tab==='review'){say('Analysing…',`${i} of ${R.moves.length} moves done.`);drawGraph();moveList(R.moves,R.i,go);reviewStats()}
+  }
+  R.busy=false;recordReview();go(R.moves.length-1);
+}
+function reviewStats(){
+  const me=$('rside').value,list=c=>R.moves.filter(m=>m.color===c&&m.kind);
+  stats(list(me),'Your Elo this game');
+  if(!R.moves.length){$('tally').innerHTML='';return}
+  const w=summary(list('w')),b=summary(list('b'));
+  let h=`<div></div><div><b>White</b></div><div><b>Black</b></div><div>Estimated Elo</div><div>${w?w.elo:'–'}</div><div>${b?b.elo:'–'}</div><div>Accuracy</div><div>${w?Math.round(w.acc)+'%':'–'}</div><div>${b?Math.round(b.acc)+'%':'–'}</div>`;
+  for(const k in KINDS)h+=`<div style="color:${KINDS[k][2]}">${KINDS[k][1]} ${KINDS[k][0]}</div><div>${list('w').filter(m=>m.kind===k).length}</div><div>${list('b').filter(m=>m.kind===k).length}</div>`;
+  $('tally').innerHTML=h;
+  reviewSummary(list(me));
+}
+function drawGraph(){
+  const n=R.moves.length||1,e=R.evals;
+  let pts=e.map((v,i)=>`${i/n*100},${100-winPct(v.cp)}`);
+  let h=pts.length?`<polygon fill="#f4f4f2" points="0,100 ${pts.join(' ')} ${(e.length-1)/n*100},100"/>`:'';
+  h+='<line x1="0" y1="50" x2="100" y2="50" stroke="#888" stroke-width=".7" vector-effect="non-scaling-stroke"/>';
+  if(R.i>=0)h+=`<line x1="${(R.i+1)/n*100}" y1="0" x2="${(R.i+1)/n*100}" y2="100" stroke="#3b9dff" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  $('graph').innerHTML=h;
+}
+function showReview(){
+  const me=$('rside').value,i=R.i,m=R.moves[i];
+  view={fen:R.fens[i+1]||new Chess().fen(),flip:me==='b',last:m?[m.mv.from,m.mv.to]:null,badge:m&&m.kind?{sq:m.mv.to,kind:m.kind}:null,quality:null,arrows:[]};
+  if(m&&m.kind&&m.loss>=5)view.arrows=[{u:m.best,c:'#6fbf2e'}];
+  sel=null;draw();
+  const h=R.head||{};
+  $('topname').textContent=(me==='w'?h.Black:h.White)||'Opponent';$('botname').textContent=(me==='w'?h.White:h.Black)||'You';
+  moveList(R.moves,i,go);
+  if(R.evals[i+1])setBar(R.evals[i+1].cp,R.evals[i+1].mate);else setBar(0);
+  drawGraph();reviewStats();
+}
+function go(i){
+  if(!R.moves.length)return;
+  R.i=Math.max(-1,Math.min(R.moves.length-1,i));showReview();
+  const m=R.moves[R.i];
+  if(!m)say('Start of the game','Use the arrows to step through.');
+  else if(m.kind)say(`${Math.floor(R.i/2)+1}${m.color==='w'?'.':'…'} ${m.san}: ${KINDS[m.kind][0]}`,(m.color===$('rside').value?m.why:m.why.replace(/they can/g,'the other side can').replace(/\bYou\b/g,'They').replace(/\byour\b/g,'their').replace(/Their best/g,'The best'))+(m.loss>=5?' (Green arrow.)':''),KINDS[m.kind][2],[],m.info&&{...m.info,theirs:m.color!==$('rside').value});
+  else say(m.san,'Still analysing this one.');
+  if(m&&m.kind){
+    const i0=R.i,flip=$('rside').value==='b';
+    for(const[label,line]of[['What happens next',m.replyLine],['Best line',m.bestLine]])if(line&&line.length>1){
+      const b=document.createElement('button');b.textContent=label;b.onclick=()=>playLine(m.fen,line,flip,()=>go(i0));$('cbtns').appendChild(b)}
+  }
+  const sc=$('moves').querySelector('.cur');if(sc)$('moves').scrollTop=sc.offsetTop-$('moves').offsetTop-80;
+}
+$('analyse').onclick=analyseGame;
+$('prev').onclick=()=>go(R.i-1);
+$('next').onclick=()=>go(R.i+1);
+$('nextbad').onclick=()=>{
+  const me=$('rside').value,bad=m=>m.color===me&&['inacc','mist','blun'].includes(m.kind);
+  let j=R.moves.findIndex((m,k)=>k>R.i&&bad(m));if(j<0)j=R.moves.findIndex(bad);
+  if(j>=0)go(j);else say('No mistakes found','Nothing to fix for your side in what has been analysed.','var(--best)');
+};
+$('rside').onchange=()=>{showReview()};
+$('graph').onclick=e=>{const b=$('graph').getBoundingClientRect();go(Math.round((e.clientX-b.left)/b.width*R.moves.length)-1)};
+addEventListener('keydown',e=>{
+  if(tab!=='review'||/TEXTAREA|SELECT|INPUT/.test(e.target.tagName))return;
+  if(e.key==='ArrowLeft'){go(R.i-1);e.preventDefault()}if(e.key==='ArrowRight'){go(R.i+1);e.preventDefault()}
+});
+
+/* ---------- mistake trainer ---------- */
+const T={i:-1,cur:null,busy:false,token:0};
+function puzzle(step){
+  const l=store.get('mistakes',[]);T.token++;Engine.clear();sel=null;T.busy=false;
+  if(!l.length){
+    T.cur=null;view={fen:new Chess().fen(),flip:false,last:null,badge:null,quality:null,arrows:[]};draw();setBar(0);$('tinfo').textContent='';
+    $('topname').textContent='';$('botname').textContent='';
+    say('No mistakes saved yet','Play a game or review one. Your mistakes and blunders land here as puzzles.');return;
+  }
+  T.i=(T.i+step+l.length*2)%l.length;T.cur=l[T.i];
+  const side=T.cur.fen.split(' ')[1];
+  view={fen:T.cur.fen,flip:side==='b',last:null,badge:null,quality:null,arrows:[]};draw();setBar(0);
+  $('verdict').textContent='Puzzle time';$('vsub').textContent='Find a better move than last time.';
+  $('topname').textContent='';$('botname').textContent=side==='w'?'White to move':'Black to move';
+  $('tinfo').textContent=`Puzzle ${T.i+1} of ${l.length}. In the game you played ${T.cur.played}.`;
+  say('Find the best move','Take your time and look for checks, captures and threats.');
+}
+async function solve(mv){
+  const tk=T.token,fen=T.cur.fen,g=new Chess(fen),m=g.move(mv);if(!m)return;
+  T.busy=true;view.fen=g.fen();view.last=[m.from,m.to];draw();say('Checking…','');
+  const pre=await Engine.search(fen,{multipv:3,time:1500});if(!pre||tk!==T.token)return;
+  let post={lines:[]};if(!g.game_over()){post=await Engine.search(g.fen(),{time:1000});if(!post||tk!==T.token)return}
+  const r=rate(fen,mv,pre,post),ok=r.loss<5;
+  view.badge={sq:m.to,kind:r.kind};view.arrows=[];draw();setBar((fen.split(' ')[1]==='w'?1:-1)*r.cpAfter);
+  say(ok?`Solved! ${r.san}: ${KINDS[r.kind][0]}`:`Not quite: ${r.san}`,ok?r.why:'That still loses ground. Try again.',KINDS[r.kind][2],
+    ok?[['Next puzzle',()=>puzzle(1)]]:[['Try again',()=>puzzle(0)]],r.info);
+}
+$('tnext').onclick=()=>puzzle(1);
+$('tshow').onclick=()=>{if(!T.cur)return;puzzle(0);view.arrows=[{u:T.cur.best,c:'#6fbf2e'}];draw();say(`Answer: ${T.cur.bestSan}`,'Follow the green arrow, then play it to lock it in.','var(--best)')};
+$('tdel').onclick=()=>{if(!T.cur)return;store.set('mistakes',store.get('mistakes',[]).filter(m=>m.fen!==T.cur.fen));countMistakes();puzzle(0)};
+
+onMove=mv=>{if(tab==='play')userMove(mv);else if(tab==='train')solve(mv);else if(tab==='learn')learnMove(mv)};
+
+
+/* ---------- understanding a position ---------- */
+const FILES='abcdefgh',worth=p=>p==='k'?100:VAL[p];
+function attacks(g,from){
+  const p=g.get(from);if(!p)return[];
+  const f=FILES.indexOf(from[0]),r=+from[1],out=[];
+  const on=(x,y)=>x>=0&&x<8&&y>=1&&y<=8,sq=(x,y)=>FILES[x]+y;
+  const step=list=>list.forEach(([dx,dy])=>{if(on(f+dx,r+dy))out.push(sq(f+dx,r+dy))});
+  const ray=list=>list.forEach(([dx,dy])=>{let x=f+dx,y=r+dy;while(on(x,y)){out.push(sq(x,y));if(g.get(sq(x,y)))break;x+=dx;y+=dy}});
+  const D=[[1,1],[1,-1],[-1,1],[-1,-1]],O=[[1,0],[-1,0],[0,1],[0,-1]];
+  if(p.type==='p'){const d=p.color==='w'?1:-1;step([[1,d],[-1,d]])}
+  else if(p.type==='n')step([[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]);
+  else if(p.type==='k')step([...D,...O]);
+  else{if(p.type!=='r')ray(D);if(p.type!=='b')ray(O)}
+  return out;
+}
+const squares=[];for(const f of FILES)for(let r=1;r<=8;r++)squares.push(f+r);
+const attackersOf=(g,sq,color)=>squares.filter(s=>{const p=g.get(s);return p&&p.color===color&&attacks(g,s).includes(sq)});
+function hangingPieces(g,color){
+  const them=color==='w'?'b':'w';
+  return squares.filter(s=>{const p=g.get(s);if(!p||p.color!==color||p.type==='k'||p.type==='p')return false;
+    const a=attackersOf(g,s,them);if(!a.length)return false;
+    return!attackersOf(g,s,color).length||Math.min(...a.map(x=>worth(g.get(x).type)))<worth(p.type)});
+}
+function forkFrom(g,sq){
+  const p=g.get(sq);if(!p)return null;const them=p.color==='w'?'b':'w';
+  const threat=attackersOf(g,sq,them);
+  if(threat.length&&(!attackersOf(g,sq,p.color).length||threat.some(x=>worth(g.get(x).type)<worth(p.type))))return null;
+  const t=attacks(g,sq).filter(s=>{const q=g.get(s);return q&&q.color===them&&(q.type==='k'||worth(q.type)>worth(p.type)||(q.type!=='p'&&!attackersOf(g,s,them).length))});
+  return t.length>1?t.map(s=>PN[g.get(s).type]):null;
+}
+function pinFrom(g,sq){
+  const p=g.get(sq);if(!p||!'brq'.includes(p.type))return null;
+  const f=FILES.indexOf(sq[0]),r=+sq[1],dirs=[];
+  if(p.type!=='r')dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);if(p.type!=='b')dirs.push([1,0],[-1,0],[0,1],[0,-1]);
+  for(const[dx,dy]of dirs){
+    let x=f+dx,y=r+dy,first=null;
+    while(x>=0&&x<8&&y>=1&&y<=8){
+      const q=g.get(FILES[x]+y);
+      if(q){if(q.color===p.color)break;if(!first)first=q;else{if(first.type!=='k'&&(q.type==='k'||worth(q.type)>worth(first.type))&&worth(q.type)>worth(p.type))return[PN[first.type],PN[q.type]];break}}
+      x+=dx;y+=dy;
+    }
+  }
+  return null;
+}
+function lineSan(fen,pv,max){const g=new Chess(fen),out=[];for(const u of pv.slice(0,max||6)){const m=g.move(uci(u));if(!m)break;out.push({u,san:m.san})}return out}
+function analyseIdeas(fen,mv,bestU,best,postLine){
+  const before=new Chess(fen),after=new Chess(fen),m=after.move(mv),us=m.color,num=+fen.split(' ')[5];
+  const bg=new Chess(fen),bm=bg.move(uci(bestU)),played=m.from+m.to+(m.promotion||'');
+  const reply=postLine&&postLine.pv||[];
+  const tags=[],bad=[],good=[];
+  if(best.mate>0&&played!==bestU){tags.push('missedMate')}
+  if(postLine&&postLine.mate>0)tags.push('allowedMate');
+  const rg=new Chess(after.fen()),rm=reply[0]&&rg.move(uci(reply[0]));
+  const loose=hangingPieces(after,us);
+  if(rm&&rm.captured&&rm.captured!=='p'&&loose.includes(rm.to)){tags.push('hung');bad.push(`Your ${PN[rm.captured]} on ${rm.to} was not properly defended.`)}
+  else if(loose.length){tags.push('hung');bad.push(`Your ${PN[after.get(loose[0]).type]} on ${loose[0]} is left hanging.`)}
+  if(rm){const f=forkFrom(rg,rm.to);if(f){tags.push('allowedFork');bad.push(`${rm.san} forks your ${f.join(' and ')}.`)}
+    const pin=pinFrom(rg,rm.to);if(pin){tags.push('allowedPin');bad.push(`${rm.san} pins your ${pin[0]} to your ${pin[1]}.`)}}
+  if(bm&&played!==bestU){
+    if(bm.captured&&bm.captured!=='p'){tags.push('missedCapture');bad.push(`You missed the chance to take the ${PN[bm.captured]} on ${bm.to}.`)}
+    const f=forkFrom(bg,bm.to);if(f){tags.push('missedTactic');bad.push(`${bm.san} would have forked the ${f.join(' and ')}.`)}
+    const pin=pinFrom(bg,bm.to);if(pin){tags.push('missedTactic');bad.push(`${bm.san} would have pinned the ${pin[0]} to the ${pin[1]}.`)}
+  }
+  const castled=m.flags.includes('k')||m.flags.includes('q');
+  if(num<=8&&m.piece==='q'){tags.push('earlyQueen');bad.push('Bringing the queen out early lets them gain time by attacking it.')}
+  if(num<=20&&m.piece==='k'&&!castled&&!before.in_check()){tags.push('kingSafety');bad.push('Moving the king by hand gives up castling and leaves it exposed.')}
+  good.push(...ideas(fen,played));
+  return{tags:[...new Set(tags)],bad:bad.length?' '+bad.slice(0,2).join(' '):'',good:good.length?' '+good.slice(0,2).join(' '):'',goodAll:good,badAll:bad,bestIdeas:played===bestU?[]:ideas(fen,bestU),
+    bestLine:lineSan(fen,best.pv||[bestU]),replyLine:lineSan(fen,[played,...reply])};
+}
+/* what a move achieves, in plain words */
+function ideas(fen,u){
+  const before=new Chess(fen),after=new Chess(fen),m=after.move(uci(u));if(!m)return[];
+  const us=m.color,them=us==='w'?'b':'w',num=+fen.split(' ')[5],out=[];
+  if(after.in_checkmate())return['It is checkmate.'];
+  if(m.flags.includes('k')||m.flags.includes('q'))out.push('Castling tucks the king away and brings a rook into play.');
+  if(after.in_check())out.push('It gives check, so they have to deal with it first.');
+  if(m.promotion)out.push(`It promotes the pawn to a ${PN[m.promotion]}.`);
+  if(m.captured)out.push(`It takes a ${PN[m.captured]}${attackersOf(after,m.to,them).length?', and they can recapture':' for free'}.`);
+  const fork=forkFrom(after,m.to);if(fork)out.push(`It forks the ${fork.join(' and ')}.`);
+  const pin=pinFrom(after,m.to);if(pin)out.push(`It pins the ${pin[0]} to the ${pin[1]}.`);
+  const was=hangingPieces(before,us),now=hangingPieces(after,us);
+  if(was.includes(m.from)&&!now.includes(m.to))out.push(`It moves the ${PN[m.piece]} out of danger.`);
+  for(const q of was)if(q!==m.from&&!now.includes(q))out.push(`It protects the ${PN[before.get(q).type]} on ${q}.`);
+  if(!fork&&!now.includes(m.to)){
+    const t=attacks(after,m.to).filter(q=>{const x=after.get(q);return x&&x.color===them&&x.type!=='k'&&(worth(x.type)>worth(m.piece)||(x.type!=='p'&&!attackersOf(after,q,them).length))});
+    if(t.length)out.push(`It threatens the ${PN[after.get(t[0]).type]} on ${t[0]}.`);
+  }
+  if(num<=12&&(m.piece==='n'||m.piece==='b')&&m.from[1]===(us==='w'?'1':'8'))out.push('It develops a new piece toward the action.');
+  const centre=['d4','e4','d5','e5'];
+  if(num<=15&&m.piece==='p'&&[...centre,'c4','c5'].includes(m.to))out.push('It claims space in the centre.');
+  else if(num<=15&&m.piece!=='k'&&attacks(after,m.to).filter(q=>centre.includes(q)).length>1)out.push('It adds control over the central squares.');
+  if(m.piece==='r'&&!squares.some(q=>q[0]===m.to[0]&&after.get(q)?.type==='p'&&after.get(q).color===us))out.push(`It puts a rook on the open ${m.to[0]}-file.`);
+  if(m.piece==='p'&&phaseOf(fen)==='endgame'){
+    const f=FILES.indexOf(m.to[0]),r=+m.to[1];
+    if(!squares.some(q=>{const x=after.get(q);return x&&x.type==='p'&&x.color===them&&Math.abs(FILES.indexOf(q[0])-f)<=1&&(us==='w'?+q[1]>r:+q[1]<r)}))out.push('It pushes a passed pawn closer to promoting.');
+  }
+  return out;
+}
+const MEANING={brill:'A sound sacrifice: you give up material and still come out well.',best:'The strongest move the engine found. Nothing else does better.',
+  exc:'Almost as strong as the best move, giving up next to nothing.',good:'A sensible move. Something slightly stronger was there, but your position holds.',
+  book:'A standard opening move that strong players have tested many times.',inacc:'A small slip. You gave away a little of your advantage or fell slightly behind.',
+  mist:'A real error that changes the game noticeably in their favour.',blun:'A serious error that throws away material, the advantage or the game.'};
+const scoreText=cp=>Math.abs(cp)>9000?(cp>0?'winning by force':'getting mated'):(cp>0?'+':'')+(cp/100).toFixed(1);
+function breakdownHtml(i){
+  const ul=a=>'<ul>'+a.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+  const sec=(title,body)=>body?`<h5>${title}</h5>${body}`:'';
+  const bad=['inacc','mist','blun'].includes(i.kind);
+  let h=sec('What this rating means',`<p>${MEANING[i.kind]}</p>`);
+  const wb=Math.round(winPct(i.evB)),wa=Math.round(winPct(i.evA));
+  if(i.kind!=='book')h+=sec('Your winning chances',meter(bad?'With the best':'Before',wb,wb+'%')+meter('After your move',wa,wa+'%')+`<p>Score: ${scoreText(i.evB)} → ${scoreText(i.evA)} (a pawn is about 1.0)</p>`);
+  if(i.kind==='book'){
+    h+=sec('Opening',`<p>${i.opening||'Opening theory'}${i.plan?': '+i.plan:''}</p>`);
+    h+=sec('Usual replies',i.replies.length?`<p>${i.replies.join(', ')}</p>`:'');
+  }
+  if(bad){
+    h+=sec('What went wrong',ul(i.bad.length?i.bad:[i.next[1]?`Their strongest answer is ${i.next[1]}. The line below shows how the position turns against you.`:`${i.bestSan} was clearly stronger.`]));
+    h+=sec(`Why ${i.bestSan} was better`,ul(i.bestIdeas.length?i.bestIdeas:['It keeps your pieces coordinated and gives them nothing to attack.']));
+  }else h+=sec('What your move does',ul(i.good.length?i.good:['A quiet move that keeps your position sound.']));
+  if(i.others.length){
+    const gap=i.gap>=15&&!bad&&i.kind!=='book'?'<p>This was clearly the only strong move here.</p>':'';
+    h+=sec('Strongest choices here',`<p>${i.others.map((o,n)=>`${n+1}. <b>${o.san}</b> (${scoreText(o.cp)})`).join(' &nbsp; ')}</p>${gap}`);
+  }
+  h+=sec(bad?'How it can go wrong':'Likely continuation',i.next.length>1?`<p class="line">${i.next.join(' ')}</p>`:'');
+  if(!i.theirs)return h+sec(bad?'Fix it next time':'Keep in mind',`<p>${i.tip}</p>`);
+  // the same breakdown, told about the opponent's move
+  return h.replace(/Their strongest answer/g,'The strongest answer').replace(/against you\b/g,'against them').replace(/You missed/g,'They missed')
+    .replace(/Your\b/g,'Their').replace(/your\b/g,'their').replace(/you give up material and still come out/,'they give up material and still come out').replace(/You gave away a little of their advantage or fell/,'They gave away a little of their advantage or fell').replace(/in their favour/,'in your favour');
+}
+const TIPS={brill:'Sacrifices work when the other king or pieces cannot defend in time. Count the follow-up before giving material.',
+  best:'Notice what made this work and look for the same idea next game.',exc:'Keep checking two or three candidate moves before choosing.',
+  good:'When you find a good move, take a moment to look for an even better one.',book:'Learn the idea behind the opening, not only the moves. The Learn tab has drills.',
+  inacc:'Before moving, ask which of your pieces is doing the least and whether this helps it.',
+  mist:'Stop and list their checks, captures and threats after your intended move.',blun:'Every time: is the square safe, and what did my piece stop defending?'};
+function moveInfo(kind,fenBefore,m,pre,cpAfter,extra){
+  const top=pre.lines.slice(0,3).map(l=>({san:sanOf(fenBefore,l.move),cp:l.cp}));
+  const after=new Chess(fenBefore);after.move(m.san);
+  const i={kind,evB:pre.lines[0].cp,evA:cpAfter,good:extra.goodAll,bad:extra.badAll,bestIdeas:extra.bestIdeas,bestSan:top[0].san,others:top,
+    gap:pre.lines[1]?winPct(pre.lines[0].cp)-winPct(pre.lines[1].cp):0,next:extra.replyLine.map(x=>x.san),
+    tip:(['inacc','mist','blun'].includes(kind)&&extra.tags[0]&&extra.tags[0]!=='positional'&&HABITS[extra.tags[0]]?HABITS[extra.tags[0]][1]+' ':'')+TIPS[kind]};
+  if(kind==='book'){
+    const played=[...after.history()],key=after.fen().split(' ').slice(0,3).join(' ');
+    i.replies=after.moves().filter(x=>{const g=new Chess(after.fen());g.move(x);return isBook(g.fen())});
+    const line=OPENINGS.find(o=>{const g=new Chess();return o[2].split(' ').some(san=>{g.move(san);return g.fen().split(' ').slice(0,3).join(' ')===key})});
+    const moveCount=+after.fen().split(' ')[5];
+    if(line&&moveCount>2){i.opening=line[0];i.plan=line[3]}
+  }
+  return i;
+}
+function playLine(fen,line,flip,back){
+  const g=new Chess(fen);let i=0;
+  const step=()=>{
+    const m=g.move(uci(line[i].u));i++;sel=null;
+    view={preview:true,back:leave,fen:g.fen(),flip,last:[m.from,m.to],badge:null,quality:null,arrows:[]};draw();
+    say('Playing through the line',line.map((x,j)=>j<i?x.san:'·').join(' '),'#3b9dff',i<line.length?[['Next move',step],['Back',leave]]:[['Replay',()=>playLine(fen,line,flip,back)],['Back',leave]]);
+  };
+  const saved=view;
+  const leave=()=>{view=saved;draw();back()};
+  step();
+}
+function phaseOf(fen){
+  const pieces=fen.split(' ')[0].split('').reduce((a,c)=>a+(({n:3,b:3,r:5,q:9})[c.toLowerCase()]||0),0);
+  return pieces<=20?'endgame':+fen.split(' ')[5]<=10?'opening':'middlegame';
+}
+const HABITS={hung:['Leaving pieces undefended','Before every move, check which of your pieces are attacked.','tactics'],
+  missedCapture:['Missing free material','Look at every capture you have before anything else.','tactics'],
+  allowedFork:['Walking into forks','Watch the squares their knights and queen can jump to.','tactics'],
+  allowedPin:['Allowing pins','Avoid lining up your king or queen behind another piece.','tactics'],
+  missedTactic:['Missing forks and pins','Ask what two things each of your pieces could attack next.','tactics'],
+  missedMate:['Missing checkmates','Always look at every check.','tactics'],
+  allowedMate:['Allowing checkmate','Before moving, look at every check they will have.','tactics'],
+  earlyQueen:['Early queen moves','Develop knights and bishops first.','openings'],
+  kingSafety:['King safety','Castle in the first ten moves.','basics'],
+  positional:['Quiet positional slips','Improve your worst piece and keep pawns connected.','basics']};
+function breakdown(moves){
+  const phases={},tags={};
+  for(const m of moves){
+    if(m.cpl!=null&&m.phase){const p=phases[m.phase]||(phases[m.phase]=[0,0]);p[0]+=m.acc;p[1]++}
+    if(['inacc','mist','blun'].includes(m.kind))for(const t of m.tags||[])tags[t]=(tags[t]||0)+1;
+  }
+  return{phases,tags};
+}
+function totals(entries){
+  const phases={},tags={};
+  for(const e of entries){
+    for(const[k,v]of Object.entries(e.phases||{})){const p=phases[k]||(phases[k]=[0,0]);p[0]+=v[0];p[1]+=v[1]}
+    for(const[k,v]of Object.entries(e.tags||{}))tags[k]=(tags[k]||0)+v;
+  }
+  return{phases,tags};
+}
+const meter=(name,pct,text)=>`<div class="meter"><span>${name}</span><u><i style="width:${pct}%"></i></u><span>${text}</span></div>`;
+const phaseBars=ph=>['opening','middlegame','endgame'].map(k=>{const v=ph[k],a=v&&v[1]?Math.round(v[0]/v[1]):null;return meter(k[0].toUpperCase()+k.slice(1),a||0,a==null?'–':a+'%')}).join('');
+const habitList=tags=>Object.entries(tags).filter(([k])=>HABITS[k]).sort((a,b)=>b[1]-a[1]).slice(0,3);
+function habitHtml(tags){
+  const top=habitList(tags);
+  return top.length?top.map(([k,n])=>`<p style="margin-top:6px"><b>${HABITS[k][0]}</b> (${n}×)<br><span style="color:var(--mute)">${HABITS[k][1]}</span></p>`).join(''):'<p style="color:var(--mute)">Nothing to report yet.</p>';
+}
+function renderDepth(l){
+  const t=totals(l.slice(-20));
+  $('ephase').innerHTML='<h4>Accuracy by part of the game (last 20 games)</h4>'+phaseBars(t.phases);
+  $('ehabits').innerHTML='<h4>What to work on</h4>'+habitHtml(t.tags);
+  const top=habitList(t.tags)[0];
+  if(top){const b=document.createElement('button');b.textContent='Practise this';b.style.marginTop='8px';b.onclick=()=>{L.sec=HABITS[top[0]][2];L.cur=null;setTab('learn')};$('ehabits').appendChild(b)}
+}
+function openingName(moves){
+  const line=moves.map(m=>m.san).join(' ')+' ';let name='',len=0;
+  for(const[seq,n]of NAMES)if(line.startsWith(seq+' ')&&seq.length>len){name=n;len=seq.length}
+  return name;
+}
+const NAMES=[['e4',"King's Pawn Game"],['d4',"Queen's Pawn Game"],['c4','English Opening'],['Nf3','Réti Opening'],['e4 e5','Open Game'],['e4 e5 Nf3 Nc6 Bc4','Italian Game'],['e4 e5 Nf3 Nc6 Bc4 Nf6','Two Knights Defence'],
+  ['e4 e5 Nf3 Nc6 Bb5','Ruy Lopez'],['e4 e5 Nf3 Nc6 d4','Scotch Game'],['e4 e5 Nf3 Nf6','Petrov Defence'],['e4 e5 Nf3 d6','Philidor Defence'],['e4 e5 f4',"King's Gambit"],['e4 e5 Nc3','Vienna Game'],['e4 e5 Bc4',"Bishop's Opening"],['e4 e5 Qh5','Wayward Queen Attack'],
+  ['e4 c5','Sicilian Defence'],['e4 e6','French Defence'],['e4 c6','Caro-Kann Defence'],['e4 d5','Scandinavian Defence'],['e4 d6','Pirc Defence'],['e4 g6','Modern Defence'],['d4 d5 c4',"Queen's Gambit"],['d4 d5 c4 c6','Slav Defence'],['d4 d5 Bf4','London System'],['d4 Nf6 Bf4','London System'],['d4 Nf6 c4 g6',"King's Indian Defence"],['d4 Nf6 c4 e6 Nc3 Bb4','Nimzo-Indian Defence']];
+function reviewSummary(mine){
+  const el=$('rsum');el.innerHTML='';
+  if(R.busy||!mine.length)return;
+  const b=breakdown(mine),name=openingName(R.moves);
+  el.innerHTML=(name?`<h4 style="margin-top:12px">Opening: ${name}</h4>`:'')+'<h4 style="margin-top:12px">Your accuracy by part of the game</h4>'+phaseBars(b.phases)+'<h4 style="margin-top:12px">What to work on</h4>'+habitHtml(b.tags)+'<h4 style="margin-top:12px">Turning points</h4><div class="list"></div>';
+  R.moves.map((m,i)=>({m,i})).filter(x=>x.m.loss>=10).sort((a,c)=>c.m.loss-a.m.loss).slice(0,4).sort((a,c)=>a.i-c.i).forEach(({m,i})=>{
+    const btn=document.createElement('button'),mineMove=m.color===$('rside').value;
+    btn.innerHTML=`${Math.floor(i/2)+1}${m.color==='w'?'.':'…'} ${m.san} <small>${mineMove?'You':'They'} dropped ${Math.round(m.loss)}% winning chances</small>`;
+    btn.onclick=()=>go(i);el.lastChild.appendChild(btn);
+  });
+  if(!el.lastChild.children.length)el.lastChild.textContent='No big swings in this game.';
+}
+
+/* ---------- lessons and drills ---------- */
+const OPENINGS=[
+ ['Italian Game','w','e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O','Develop quickly, aim the bishop at f7, castle, then build the centre with c3 and d4.'],
+ ['Ruy Lopez','w','e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6','Pressure the knight that defends e5, then slowly take over the centre.'],
+ ["Queen's Gambit",'w','d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3','Offer the c-pawn to pull their d-pawn away from the centre.'],
+ ['London System','w','d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3','The same solid setup against almost anything. Get the bishop out before e3.'],
+ ['Sicilian Defence','b','e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6','Trade a side pawn for their centre pawn and play for a counter-attack.'],
+ ['French Defence','b','e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7','Solid. Strike back at their centre with ...c5.'],
+ ['Caro-Kann','b','e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6','Very safe. Your light-squared bishop gets out before you play ...e6.'],
+ ["King's Indian",'b','d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O','Let them take the centre, then attack it with ...e5 or ...c5.']];
+const TACTICS=[
+ ['Back-rank mate','6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1','d1d8','A king boxed in by its own pawns can be mated along the back row.'],
+ ['Knight fork','r3k3/8/8/3N4/8/8/5PPP/6K1 w - - 0 1','d5c7','One knight move can attack the king and a rook at once.'],
+ ['Pin','4k3/8/4q3/8/8/8/5PPP/R4K2 w - - 0 1','a1e1','A piece that cannot move without exposing its king is pinned. Attack it.'],
+ ['Skewer','4q3/8/8/4k3/8/8/8/R5K1 w - - 0 1','a1e1','Check the king. When it steps aside, take what was behind it.'],
+ ['Discovered attack','3q2k1/5ppp/8/8/8/3B4/5PPP/3R2K1 w - - 0 1','d3h7','Move one piece with a threat and uncover a second threat behind it.'],
+ ['Smothered mate','6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1','g5f7','A knight can mate a king that its own pieces have trapped.']];
+const ENDGAMES=[
+ ['Two rooks mate','4k3/8/8/8/8/8/8/R3K2R w - - 0 1','Take away one row at a time with alternating checks, pushing the king to the edge.'],
+ ['Queen mate','4k3/8/8/8/8/8/8/3QK3 w - - 0 1','Shrink their box with the queen, bring your king up, and take care not to stalemate.'],
+ ['Rook mate','4k3/8/8/8/8/8/8/R3K3 w - - 0 1','Cut the king off with the rook, face it with your king, then check.'],
+ ['King and pawn','4k3/8/4K3/4P3/8/8/8/8 w - - 0 1','Keep your king in front of the pawn, then escort it to the last row.']];
+const PRINCIPLES=[
+ ['Every move','1. What did their move threaten?\n2. Do I have any checks, captures or attacks?\n3. After my move, is anything of mine undefended?'],
+ ['Opening','Take the centre, develop knights and bishops, castle early, and avoid moving one piece twice or bringing the queen out too soon.'],
+ ['Middlegame','Improve your worst piece. Put rooks on open files. Trade pieces when ahead in material and pawns when behind.'],
+ ['Endgame','The king becomes a strong piece, so walk it to the centre. Passed pawns should advance, with rooks behind them.'],
+ ['Clock','Spend your time when there are captures and checks on the board. Move faster in quiet, familiar positions.']];
+const L={sec:'openings',cur:null,busy:false,done:false,token:0,g:null,ply:0};
+function openSection(sec){
+  L.sec=sec;L.cur=null;L.token++;Engine.clear();sel=null;
+  document.querySelectorAll('[data-sec]').forEach(b=>b.classList.toggle('primary',b.dataset.sec===sec));
+  const list=$('llist');list.innerHTML='';$('lbody').innerHTML='';
+  view={fen:new Chess().fen(),flip:false,last:null,badge:null,quality:null,arrows:[]};draw();setBar(0);
+  $('topname').textContent='';$('botname').textContent='';$('verdict').textContent='Learn';$('vsub').textContent='Pick something from the list.';
+  const items=sec==='openings'?OPENINGS:sec==='tactics'?TACTICS:sec==='endgames'?ENDGAMES:PRINCIPLES;
+  if(sec==='basics'){list.innerHTML=items.map(x=>`<div><h4 style="margin-top:8px">${x[0]}</h4><p style="white-space:pre-line;color:var(--mute);font-size:14px">${x[1]}</p></div>`).join('');say('Principles','Keep these in mind while you play.');return}
+  const done=store.get('learned',[]);
+  items.forEach(it=>{const b=document.createElement('button');b.innerHTML=(done.includes(it[0])?'✓ ':'')+it[0]+(sec==='openings'?`<small>You play ${it[1]==='w'?'White':'Black'}</small>`:'');b.onclick=()=>startLesson(it);list.appendChild(b)});
+  say(sec==='openings'?'Opening trainer':sec==='tactics'?'Tactics':'Endgames',sec==='openings'?'Learn an opening by playing its moves.':sec==='tactics'?'Learn a pattern, then find it on the board.':'Finish these against the full-strength engine.');
+}
+function finishLesson(){store.set('learned',[...new Set([...store.get('learned',[]),L.cur[0]])])}
+function startLesson(it){
+  L.cur=it;L.done=false;L.busy=false;L.ply=0;L.token++;Engine.clear();sel=null;
+  [...$('llist').children].forEach(b=>b.classList.toggle('on',b.textContent.replace('✓ ','').startsWith(it[0])));
+  const open=L.sec==='openings';
+  L.g=open?new Chess():new Chess(it[1]);
+  view={fen:L.g.fen(),flip:open&&it[1]==='b',last:null,badge:null,quality:null,arrows:[]};draw();setBar(0);
+  $('lbody').textContent=open?it[3]+' The line: '+it[2]:L.sec==='tactics'?it[3]:it[2];
+  $('verdict').textContent=it[0];$('vsub').textContent=open?'Play the moves of the opening.':L.sec==='tactics'?'White to move. Find the pattern.':'White to move. Finish the job.';
+  say(it[0],open?'Make the first move of the line.':'Your move.',null,[['Show me',hintLesson],['Restart',()=>startLesson(it)]]);
+  if(open&&it[1]==='b')openingReply();
+}
+function hintLesson(){
+  if(!L.cur||L.done||L.busy)return;
+  if(L.sec==='openings'){const g=new Chess(L.g.fen()),m=g.move(L.cur[2].split(' ')[L.ply]);view.arrows=[{u:m.from+m.to,c:'#3b9dff'}];draw()}
+  else if(L.sec==='tactics'){view.arrows=[{u:L.cur[2],c:'#3b9dff'}];draw()}
+  else{const tk=L.token,fen=L.g.fen();Engine.search(fen,{time:1200}).then(r=>{if(r&&tk===L.token&&L.g.fen()===fen){view.arrows=[{u:r.best,c:'#3b9dff'}];draw()}})}
+}
+function showMove(m){view.fen=L.g.fen();view.last=[m.from,m.to];view.arrows=[];draw()}
+function openingReply(){
+  const tk=L.token,line=L.cur[2].split(' ');L.busy=true;
+  setTimeout(()=>{if(tk!==L.token)return;const m=L.g.move(line[L.ply]);L.ply++;L.busy=false;showMove(m);
+    if(L.ply>=line.length)lessonWon('You have played the whole line.')},450);
+}
+function lessonWon(text){
+  L.done=true;finishLesson();const it=L.cur;
+  say('Well done',text,'var(--best)',[['Again',()=>startLesson(it)],['Back to list',()=>openSection(L.sec)]]);
+}
+async function learnMove(mv){
+  const tk=L.token,fen=L.g.fen(),m=L.g.move(mv);if(!m)return;
+  const it=L.cur,again=[['Show me',()=>hintLesson()],['Restart',()=>startLesson(it)]];
+  if(L.sec==='openings'){
+    const line=it[2].split(' ');
+    if(m.san.replace(/[+#]/,'')!==line[L.ply]){L.g.undo();say(`${m.san} is not the line`,`This opening continues differently here. Try again, or press Show me.`,'var(--inacc)',again);draw();return}
+    L.ply++;showMove(m);
+    if(L.ply>=line.length){lessonWon('You have played the whole line.');return}
+    say('Correct',`${m.san} is the move.`,'var(--best)',again);openingReply();return;
+  }
+  showMove(m);L.busy=true;
+  if(L.sec==='tactics'){
+    if(m.from+m.to===it[2]||L.g.in_checkmate()){L.busy=false;view.badge={sq:m.to,kind:'best'};draw();lessonWon(`${m.san}! ${it[3]}`);return}
+    say(`${m.san} is not it`,'Look for the pattern described below.','var(--inacc)',again);
+    setTimeout(()=>{if(tk!==L.token)return;L.g.undo();view.fen=L.g.fen();view.last=null;L.busy=false;draw()},800);return;
+  }
+  if(L.g.in_checkmate()){L.busy=false;setBar(10000,0);lessonWon('Checkmate. You have this ending.');return}
+  if(m.promotion&&it[0]==='King and pawn'&&(m.promotion==='q'||m.promotion==='r')&&!L.g.in_stalemate()&&!attackersOf(L.g,m.to,'b').length){L.busy=false;lessonWon('The pawn made it through. The rest is a mate you have practised above.');return}
+  if(L.g.game_over()){L.done=true;L.busy=false;say('Drawn',L.g.in_stalemate()?'Stalemate: their king had no move and was not in check.':'The win has slipped away.','var(--blun)',[['Restart',()=>startLesson(it)]]);return}
+  const res=await Engine.search(L.g.fen(),{time:700});if(!res||tk!==L.token)return;
+  const d=res.lines[0],white=-d.cp;setBar(white,d.mate);
+  const reply=L.g.move(uci(res.best));showMove(reply);L.busy=false;
+  if(L.g.game_over()){L.done=true;say('Drawn','The win has slipped away.','var(--blun)',[['Restart',()=>startLesson(it)]]);return}
+  if(white<200)say('The win is slipping',`After ${reply.san} this is no longer clearly winning. Restart and try again.`,'var(--mist)',again);
+  else say(`${m.san}, they played ${reply.san}`,d.mate<0?`You can force mate in ${-d.mate}.`:'Keep going.',null,again);
+}
+document.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>openSection(b.dataset.sec));
+
+/* ---------- tabs and start ---------- */
+function setTab(t){
+  if(t===tab)return;
+  const was=tab;tab=t;sel=null;L.token++;
+  if(was==='play'){reset()}else if(was==='review'){R.token++;R.busy=false;Engine.clear()}else{T.token++;Engine.clear()}
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  document.querySelectorAll('.side>.play,.side>.review,.side>.train,.side>.learn').forEach(el=>el.classList.toggle('hide',!el.classList.contains(t)));
+  document.querySelector('main').classList.toggle('hide',t==='elo');$('tracker').classList.toggle('hide',t!=='elo');
+  if(t==='elo')renderTracker();
+  else if(t==='play'){playView();const l=G.moves[G.moves.length-1];say('Back to your game',l?`Last move: ${l.san}.`:'Your move.');startTurn()}
+  else if(t==='review'){showReview();say('Review a game',R.moves.length?'Use the arrows to step through.':'Paste a PGN below and press Analyse game.')}
+  else if(t==='learn')openSection(L.sec);
+  else puzzle(T.i<0?1:0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+
+(function boot(){
+  const s=store.get('game',null);
+  if(s){G.moves=s.moves||[];G.me=s.me||'w';G.level=s.level||'800';G.logged=!!s.logged;G.aided=s.aided??true;G.resigned=!!s.resigned}
+  $('color').value=G.me;$('level').value=G.level;$('showq').checked=store.get('showq',true);
+  countMistakes();playView();
+  if(G.moves.length)say('Welcome back','Your game is where you left it.');
+  Engine.start();
+  const wait=setInterval(()=>{if(Engine.ready){clearInterval(wait);if(tab==='play')startTurn()}},100);
+})();
+</script>
+<script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let installAsk=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installAsk=e;document.getElementById('install').classList.remove('hide')});
+document.getElementById('install').onclick=async()=>{if(!installAsk)return;installAsk.prompt();await installAsk.userChoice;installAsk=null;document.getElementById('install').classList.add('hide')};
+</script>
+</body>
+</html>
